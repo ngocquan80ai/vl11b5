@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Học liệu Tương tác: Bài 5 - Biến đổi Năng lượng trong Dao động điều hoà</title>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            startup: { typeset: false } 
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        .animate-fade-in { animation: fadeIn 0.4s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        [v-cloak] { display: none; }
+    </style>
+</head>
+
+<body class="bg-slate-50 p-4 md:p-8 font-sans min-h-screen text-gray-800">
+    <div id="app" v-cloak class="max-w-6xl mx-auto bg-white rounded-xl shadow-xl overflow-hidden p-6 md:p-8 border border-slate-100">
+        
+        <h1 class="text-3xl font-extrabold text-center text-blue-700 mb-2 uppercase tracking-wide">
+            BÀI 5: ĐỘNG NĂNG. THẾ NĂNG. SỰ CHUYỂN HOÁ NĂNG LƯỢNG
+        </h1>
+        <p class="text-center text-gray-500 mb-8 font-medium">Yêu cầu 7: Sử dụng đồ thị, phân tích và thực hiện phép tính để mô tả sự chuyển hoá động năng và thế năng — Vật lí 11</p>
+
+        <div class="flex flex-wrap border-b-2 border-blue-200 mb-6 gap-1 bg-slate-50 rounded-t-lg">
+            <button v-for="tab in tabs" :key="tab.id" @click="switchTab(tab.id)"
+                :class="['px-6 py-4 font-bold text-base transition-all duration-300', 
+                         currentTab === tab.id ? 'bg-blue-600 text-white shadow-md' : 'text-gray-600 hover:bg-blue-100 hover:text-blue-800']">
+                {{ tab.name }}
+            </button>
+        </div>
+
+        <div class="min-h-[500px]">
+
+            <div v-show="currentTab === 'tab1'" class="animate-fade-in">
+                <h2 class="text-2xl font-bold mb-4 text-blue-800 border-l-4 border-blue-600 pl-3">Trò chơi tương tác: Cân bằng năng lượng tại các điểm nút</h2>
+                <p class="mb-6 text-gray-700 text-base">Học sinh hãy kéo các trạng thái hoặc đặc điểm năng lượng thực tế ở bên phải thả vào đúng vùng tọa độ hình học tương ứng ở bên trái.</p>
+                
+                <div class="flex flex-col md:flex-row gap-8">
+                    <div class="w-full md:w-1/2 flex flex-col gap-5">
+                        <h3 class="font-bold text-xl border-b-2 border-blue-200 pb-2 text-blue-600">Toạ độ vị trí đặc trưng</h3>
+                        
+                        <div v-for="zone in conceptZones" :key="zone.id" 
+                             class="p-4 rounded-xl border-2 transition-colors duration-300 bg-slate-50"
+                             :class="getZoneColor(zone)">
+                            <div class="font-bold mb-3 text-base text-gray-800" v-html="zone.title"></div>
+                            
+                            <div class="min-h-[100px] bg-white rounded-lg border-dashed border-2 border-gray-400 p-2 flex flex-col gap-2 justify-center shadow-inner"
+                                 @dragover.prevent @drop="onDrop($event, zone.id)">
+                                 
+                                <div v-if="zone.items.length === 0" class="text-gray-400 text-center italic text-sm py-2">Kéo thẻ và thả vào đây...</div>
+                                
+                                <div v-for="item in zone.items" :key="item.id"
+                                     draggable="true" @dragstart="onDragStart($event, item, zone.id)"
+                                     class="p-2.5 bg-white shadow-md rounded border border-blue-200 cursor-grab text-left font-medium text-blue-950 hover:bg-blue-50 transition-colors">
+                                    {{ item.text }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="w-full md:w-1/2 flex flex-col gap-5">
+                        <h3 class="font-bold text-xl border-b-2 border-amber-200 pb-2 text-amber-600">Trạng thái Năng lượng (Nguồn)</h3>
+                        
+                        <div class="bg-amber-50 p-6 rounded-xl min-h-[350px] border border-amber-200 shadow-inner"
+                             @dragover.prevent @drop="onDrop($event, 'bank')">
+                            <div class="flex flex-col gap-4 min-h-[250px]">
+                                <div v-if="formulaBank.length === 0" class="text-amber-500 font-bold text-center mt-10">Đã phân loại hết thẻ! 🎉</div>
+                                
+                                <div v-for="item in formulaBank" :key="item.id"
+                                     draggable="true" @dragstart="onDragStart($event, item, 'bank')"
+                                     class="p-4 bg-white shadow-md rounded-lg border-l-4 border-orange-500 cursor-grab hover:bg-orange-100 font-medium text-base transition-colors">
+                                    {{ item.text }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div v-show="currentTab === 'tab2'" class="animate-fade-in text-lg text-gray-800 leading-relaxed space-y-6">
+                <h2 class="text-2xl font-bold text-blue-800 border-l-4 border-blue-600 pl-3">Kiến thức nền tảng trọng tâm</h2>
+                
+                <div class="bg-blue-50 p-5 rounded-lg border border-blue-200">
+                    <h3 class="text-xl font-bold text-blue-700 mb-2">1. Công thức Động năng và Thế năng định lượng</h3>
+                    <p class="mb-3">Năng lượng của vật dao động điều hòa bao gồm hai thành phần biến đổi liên tục qua lại lẫn nhau:</p>
+                    <ul class="list-disc pl-6 mb-3 space-y-1.5 text-base">
+                        <li><b>Thế năng ($W_t$):</b> Sinh ra do độ lệch hình học khỏi tâm cân bằng: $W_t = \frac{1}{2}m\omega^2x^2 = \frac{1}{2}m\omega^2A^2\cos^2(\omega t + \varphi)$. Đồ thị theo không gian $x$ là một đường <b>parabol có bề lõm hướng lên</b>.</li>
+                        <li><b>Động năng ($W_d$):</b> Sinh ra do tốc độ chuyển dịch của vật nặng: $W_d = \frac{1}{2}mv^2 = \frac{1}{2}m\omega^2A^2\sin^2(\omega t + \varphi)$. Đồ thị theo không gian $x$ là một đường <b>parabol có bề lõm hướng xuống</b>.</li>
+                    </ul>
+                </div>
+
+                <div class="bg-indigo-50 p-5 rounded-lg border border-indigo-200">
+                    <h3 class="text-xl font-bold text-indigo-700 mb-2">2. Định luật bảo toàn Cơ năng và Tính tuần hoàn</h3>
+                    <p class="mb-3 text-base">Trong điều kiện lý tưởng bỏ qua mọi lực ma sát cản trở, tổng năng lượng toàn phần (Cơ năng) của hệ là một đại lượng bảo toàn:</p>
+                    <div class="text-center my-4 bg-white p-4 rounded shadow-sm inline-block w-full text-xl font-semibold text-indigo-950">
+                        $$ W = W_d + W_t = \frac{1}{2}m\omega^2A^2 = \text{Hằng số không đổi} $$
+                    </div>
+                    <p class="text-base"><b>Quy luật thời gian:</b> Động năng và thế năng biến thiên tuần hoàn hình sin theo thời gian nhưng nhanh gấp đôi li độ, nghĩa là với chu kì năng lượng $T' = \frac{T}{2}$ và tần số góc $\omega' = 2\omega$.</p>
+                </div>
+
+                <div class="bg-purple-50 p-5 rounded-lg border border-purple-200">
+                    <h3 class="text-xl font-bold text-purple-700 mb-2">3. Sự chuyển hoá năng lượng hình học</h3>
+                    <p class="mb-2 text-base">Quá trình vật di chuyển tạo nên sự hoán đổi nhịp nhàng giữa hai dạng năng lượng:</p>
+                    <ul class="list-disc pl-6 mb-1 space-y-1 text-base">
+                        <li>Khi vật đi từ <b>vị trí biên về vị trí cân bằng</b>: Tốc độ tăng tốc, thế năng chuyển hoá thành động năng.</li>
+                        <li>Khi vật đi từ <b>vị trí cân bằng ra vị trí biên</b>: Vật chuyển động chậm dần, động năng chuyển hoá ngược thành thế năng.</li>
+                        <li>Tại các điểm có tọa độ đặc biệt $x = \pm \frac{A}{\sqrt{2}}$, đồ thị giao nhau và ta có: $W_d = W_t = \frac{1}{2}W$.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div v-show="currentTab === 'tab3'" class="animate-fade-in">
+                <h2 class="text-2xl font-bold mb-2 text-blue-800 border-l-4 border-blue-600 pl-3">Khảo sát Đồ thị Năng lượng theo Thời gian ($W - t$)</h2>
+                <p class="mb-6 text-gray-700 text-base">Hãy thay đổi khối lượng, biên độ và tần số góc. Đồ thị sẽ co dãn động dải đo (Scale) phản ánh chính xác quy luật vật lý thực của năng lượng (đơn vị mJ).</p>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-1 bg-slate-50 p-6 rounded-xl border border-slate-300 shadow-sm flex flex-col justify-center space-y-5">
+                        <h3 class="font-bold text-xl text-gray-800 border-b pb-2">Thông số hệ vật</h3>
+                        
+                        <div>
+                            <label class="flex justify-between font-bold text-base mb-1 text-slate-700">
+                                <span>Khối lượng vật ($m$)</span>
+                                <span>{{ mass }} kg</span>
+                            </label>
+                            <input type="range" v-model.number="mass" min="0.1" max="1.0" step="0.05" class="w-full h-3 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-600">
+                        </div>
+
+                        <div>
+                            <label class="flex justify-between font-bold text-base mb-1 text-blue-700">
+                                <span>Biên độ ($A$)</span>
+                                <span>{{ amplitude }} cm</span>
+                            </label>
+                            <input type="range" v-model.number="amplitude" min="2" max="10" step="0.5" class="w-full h-3 bg-blue-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                        </div>
+
+                        <div>
+                            <label class="flex justify-between font-bold text-base mb-1 text-emerald-600">
+                                <span>Tần số góc ($\omega$)</span>
+                                <span>{{ omegaMultiplier }}&pi; rad/s</span>
+                            </label>
+                            <input type="range" v-model.number="omegaMultiplier" min="1" max="4" step="0.5" class="w-full h-3 bg-emerald-200 rounded-lg appearance-none cursor-pointer accent-emerald-500">
+                        </div>
+
+                        <div class="bg-indigo-100 p-4 rounded-lg border border-indigo-300 text-sm font-semibold text-indigo-900 space-y-1.5">
+                            <div class="border-b border-indigo-200 pb-1 uppercase tracking-wide text-xs text-indigo-950">Giá trị cơ năng tính toán:</div>
+                            <div>• $W = W_d + W_t = $ <span class="text-indigo-700 font-extrabold font-mono text-base">{{ computedMechanicalEnergy.toFixed(2) }}</span> mJ</div>
+                            <div class="text-[11px] text-indigo-700 italic font-medium pt-0.5">• Đồ thị tự động scale trục dọc theo giá trị $W$ thực tế.</div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-2 bg-white p-4 rounded-xl border border-gray-200 shadow-md">
+                        <div class="relative w-full h-[410px]">
+                            <canvas id="oscillationCanvas"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div v-show="currentTab === 'tab4'" class="animate-fade-in">
+                <h2 class="text-2xl font-bold mb-4 text-blue-800 border-l-4 border-blue-600 pl-3">Đánh giá Năng lực (Phản hồi bẫy tư duy)</h2>
+                
+                <div class="flex flex-col gap-8">
+                    <div v-for="(q, qIndex) in quizData" :key="q.id" class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                        <div class="flex justify-between items-center border-b pb-3 mb-4">
+                            <span class="px-3 py-1 bg-blue-100 text-blue-800 text-xs font-bold rounded-full">Câu số {{ qIndex + 1 }}</span>
+                            <span class="px-3 py-1 bg-purple-100 text-purple-800 text-xs font-bold rounded-full">Mức độ: {{ q.level }}</span>
+                        </div>
+                        
+                        <p class="text-lg font-bold mb-4 text-slate-800 leading-snug" v-html="q.question"></p>
+                        
+                        <div v-if="q.type === 'choice'" class="flex flex-col gap-3">
+                            <div v-for="option in q.options" :key="option.id"
+                                 @click="selectOption(q, option)"
+                                 :class="['p-4 border-2 rounded-lg cursor-pointer transition-all duration-200 text-base', getOptionClass(q, option)]">
+                                <span class="font-bold mr-3 bg-white px-2 py-1 rounded shadow-sm">{{ option.id }}</span> 
+                                <span v-html="option.text"></span>
+                            </div>
+                        </div>
+
+                        <div v-if="q.type === 'input'" class="flex flex-col gap-4">
+                            <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4 bg-slate-50 p-4 rounded-lg border border-slate-200">
+                                <label class="font-bold text-slate-700 text-base">Nhập đáp án số học:</label>
+                                <input type="text" v-model="q.studentAnswer" placeholder="Ví dụ: 6" 
+                                       class="p-2 border-2 border-slate-400 rounded-lg text-base w-full sm:w-48 focus:outline-none focus:border-blue-500 font-bold text-center shadow-sm">
+                                <button @click="checkInputAnswer(q)" class="px-6 py-2 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition-colors text-base shadow-md w-full sm:w-auto">
+                                    Nộp Bài
+                                </button>
+                            </div>
+                        </div>
+
+                        <div v-if="q.isAnswered || q.selectedOption" 
+                             :class="['mt-4 p-5 rounded-lg border-l-4 animate-fade-in text-base shadow-inner', 
+                                      q.isCorrect || (q.selectedOption && q.selectedOption.isCorrect) ? 'bg-green-50 border-green-500 text-green-900' : 'bg-orange-50 border-orange-500 text-orange-900']">
+                            <h4 class="font-bold mb-1">
+                                {{ q.isCorrect || (q.selectedOption && q.selectedOption.isCorrect) ? '🎉 Phân tích lý luận khoa học chính xác:' : '💡 Tháo gỡ góc nghẽn tư duy sai lầm:' }}
+                            </h4>
+                            <p v-html="q.type === 'choice' ? q.selectedOption.feedback : (q.isCorrect ? q.feedbackSuccess : q.feedbackError)"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const app = Vue.createApp({
+            data() {
+                return {
+                    tabs: [
+                        { id: 'tab1', name: '1. Khởi động (Kéo thả)' },
+                        { id: 'tab2', name: '2. Lý thuyết trọng tâm' },
+                        { id: 'tab3', name: '3. Mô phỏng Đồ thị' },
+                        { id: 'tab4', name: '4. Đánh giá Năng lực' }
+                    ],
+                    currentTab: 'tab1',
+
+                    draggedItem: null,
+                    sourceZone: null,
+
+                    conceptZones: [
+                        { id: 'vt_cb', title: 'Vùng <b>Vị trí cân bằng (x = 0)</b>', items: [] },
+                        { id: 'vt_bien', title: 'Vùng <b>Vị trí biên (x = ±A)</b>', items: [] },
+                        { id: 'vt_dac_biet', title: 'Vùng <b>Vị trí đặc biệt (x = ±A/√2)</b>', items: [] }
+                    ],
+                    formulaBank: [
+                        { id: 'item_1', text: 'Động năng của vật đạt giá trị đại số cực đại, tốc độ di chuyển lớn nhất.', matchId: 'vt_cb' },
+                        { id: 'item_2', text: 'Thế năng của hệ đạt giá trị cực đại, vật dừng lại tạm thời để đổi chiều chuyển động.', matchId: 'vt_bien' },
+                        { id: 'item_3', text: 'Động năng triệt tiêu hoàn toàn, lực kéo về có độ lớn đạt giá trị cực đại.', matchId: 'vt_bien' },
+                        { id: 'item_4', text: 'Thế năng hệ vật triệt tiêu hoàn toàn bằng 0, đường cong parabol thế năng chạm điểm đáy.', matchId: 'vt_cb' },
+                        { id: 'item_5', text: 'Cơ năng toàn phần được chia đều, động năng bằng thế năng (Wd = Wt = W/2).', matchId: 'vt_dac_biet' }
+                    ],
+
+                    mass: 0.2,
+                    amplitude: 5,       
+                    omegaMultiplier: 2, 
+                    myChart: null,
+                    isChartScheduled: false, // Flag điều phối luồng tránh repaint canvas quá mức
+
+                    quizData: [
+                        {
+                            id: 1, level: 'Nhận biết', type: 'choice',
+                            question: 'Một chất điểm dao động điều hòa quanh vị trí cân bằng với tần số góc là $\\omega$. Động năng và thế năng của chất điểm biến thiên tuần hoàn theo thời gian với tần số góc $\\omega\'$ bằng bao nhiêu?',
+                            options: [
+                                { id: 'A', text: '$\\omega\' = \\omega$', isCorrect: false, feedback: '<b>Lỗi đồng nhất đại lượng:</b> Bạn đã nhầm tần số góc năng lượng với tần số góc của li độ. Khi biến đổi hạ bậc hàm bình phương $\\sin^2$ và $\\cos^2$, tần số góc của năng lượng sẽ bị đẩy lên gấp đôi.' },
+                                { id: 'B', text: '$\\omega\' = 0,5\\omega$', isCorrect: false, feedback: '<b>Lỗi nghịch đảo tỉ lệ:</b> Giá trị giảm một nửa là chu kì ($T\' = T/2$), còn tần số góc $\\omega\'$ tỉ lệ nghịch với chu kì nên bắt buộc phải tăng gấp đôi.' },
+                                { id: 'C', text: '$\\omega\' = 2\\omega$', isCorrect: true, feedback: '<b>Hoàn toàn chính xác!</b> Hạ bậc lượng giác chứng minh động năng và thế năng tuần hoàn với tần số góc tăng gấp đôi: $\\omega\' = 2\\omega$ (và tần số $f\' = 2f$).' }
+                            ],
+                            selectedOption: null, isAnswered: false, isCorrect: false
+                        },
+                        {
+                            id: 2, level: 'Thông hiểu', type: 'choice',
+                            question: 'Khảo sát đồ thị biến thiên năng lượng theo thời gian $E - t$ của một con lắc lò xo. Khoảng thời gian giữa hai lần liên tiếp động năng bằng thế năng là $0,05\\text{ s}$. Chu kì dao động cơ học của vật bằng bao nhiêu?',
+                            options: [
+                                { id: 'A', text: '$0,05\\text{ giây}$', isCorrect: false, feedback: '<b>Lỗi lấy trực tiếp số liệu:</b> Khoảng thời gian giữa hai lần liên tiếp động năng bằng thế năng không phải chu kì dao động của vật, mà chỉ là một góc quét nhỏ trên quỹ đạo lượng giác.' },
+                                { id: 'B', text: '$0,10\\text{ giây}$', isCorrect: false, feedback: '<b>Lỗi đồng nhất chu kì năng lượng:</b> Khoảng thời gian giữa hai lần liên tiếp $W_d = W_t$ tương ứng một phần tư chu kì dao động toàn phần của vật ($T/4$), chứ không phải là nửa chu kì.' },
+                                { id: 'C', text: '$0,20\\text{ giây}$', isCorrect: true, feedback: '<b>Lý luận đồ thị rất xuất sắc!</b> Trong một chu kỳ dao động toàn phần $T$ của vật, có 4 lần động năng bằng thế năng (tại các vị trí $x = \\pm \\frac{A}{\\sqrt{2}}$). Khoảng thời gian giữa 2 lần liên tiếp là $\\frac{T}{4} = 0,05\\text{ s} \\implies T = 0,2\\text{ s}$.' }
+                            ],
+                            selectedOption: null, isAnswered: false, isCorrect: false
+                        },
+                        {
+                            id: 3, level: 'Vận dụng', type: 'choice',
+                            question: 'Một vật nhỏ khối lượng $m = 200\\text{ g}$ dao động điều hòa với biên độ $A = 10\\text{ cm}$ và tần số góc $\\omega = 5\\text{ rad/s}$. Tại thời điểm vật có li độ $x = 6\\text{ cm}$, động năng của vật có giá trị bằng bao nhiêu?',
+                            options: [
+                                { id: 'A', text: '$0,080\\text{ J}$', isCorrect: false, feedback: '<b>Lỗi tính nhầm đại lượng hoặc sai dấu:</b> Giá trị $0,08\\text{ J}$ chính là thế năng $W_t = \\frac{1}{2}m\\omega^2x^2$ tại vị trí đó. Đề bài yêu cầu tính Động năng $W_d = W - W_t$.' },
+                                { id: 'B', text: '$0,016\\text{ J}$', isCorrect: true, feedback: '<b>Tính toán định lượng rất tốt!</b> Áp dụng công thức: $W_d = \\frac{1}{2}m\\omega^2(A^2 - x^2)$. Đổi đơn vị: $m = 0,2\\text{ kg}$, $A = 0,1\\text{ m}$, $x = 0,06\\text{ m}$. Thế số: $0,5 \\times 0,2 \\times 25 \\times (0,01 - 0,0036) = 0,016\\text{ J}$.' },
+                                { id: 'C', text: '$80,00\\text{ J}$', isCorrect: false, feedback: '<b>Lỗi quên đổi đơn vị đo:</b> Bạn đã giữ nguyên khối lượng đơn vị gram ($200$) và biên độ xentimét ($10$) đưa vào phép tính, dẫn tới kết quả sai lệch độ lớn năng lượng hệ SI.' }
+                            ],
+                            selectedOption: null, isAnswered: false, isCorrect: false
+                        },
+                        {
+                            id: 4, level: 'Vận dụng cao', type: 'input',
+                            question: 'Một con lắc lò xo dao động điều hòa quanh vị trí cân bằng. Biết cơ năng toàn phần của hệ là $0,18\\text{ J}$. Đồ thị biểu diễn thế năng $W_t$ theo li độ $x$ là một đường parabol đi qua điểm có tọa độ $x = 3\\text{ cm}$ ứng với mức thế năng $W_t = 0,045\\text{ J}$. Xác định biên độ dao động $A$ của con lắc theo đơn vị $\\text{cm}$?',
+                            correctAnswer: '6',
+                            feedbackSuccess: '🎉 <b>Kỹ năng giải toán lập tỉ số đồ thị rất tốt!</b><br>Ta có tỉ số động học thế năng và cơ năng: $\\frac{W_t}{W} = \\frac{x^2}{A^2}$.<br>Thay số từ đồ thị: $\\frac{0,045}{0,18} = \\frac{3^2}{A^2} \\implies \\frac{1}{4} = \\frac{9}{A^2} \\implies A^2 = 36 \\implies A = 6\\text{ cm}$.',
+                            feedbackError: '💡 <b>Tháo gỡ điểm nghẽn toán lý:</b><br>Bài toán lập tỉ số cho phép giữ nguyên đơn vị cm. Thiết lập hệ thức tỉ lệ: $\\frac{W_t}{W} = \\left(\\frac{x}{A}\\right)^2$.<br>Lấy $0,045 / 0,18 = 0,25$. Căn bậc hai hai vế được $\\frac{3}{A} = 0,5 \\implies A = 6\\text{ cm}$. Hãy thử bấm máy tính lại nhé!',
+                            studentAnswer: '', isAnswered: false, isCorrect: false
+                        }
+                    ]
+                }
+            },
+
+            computed: {
+                omega() {
+                    return this.omegaMultiplier * Math.PI;
+                },
+                computedMechanicalEnergy() {
+                    // Công thức vật lý thực: W = 0.5 * m * w^2 * A^2 (đổi A ra mét, nhân 1000 chuyển đổi sang mJ)
+                    const ampMeter = this.amplitude / 100;
+                    return 0.5 * this.mass * Math.pow(this.omega, 2) * Math.pow(ampMeter, 2) * 1000;
+                }
+            },
+
+            watch: {
+                mass() { this.scheduleChartUpdate(); },
+                amplitude() { this.scheduleChartUpdate(); },
+                omegaMultiplier() { this.scheduleChartUpdate(); }
+            },
+
+            mounted() {
+                this.triggerMathJax();
+            },
+
+            methods: {
+                onDragStart(event, item, source) {
+                    this.draggedItem = item;
+                    this.sourceZone = source;
+                    event.dataTransfer.effectAllowed = 'move';
+                },
+                
+                onDrop(event, targetZone) {
+                    if (!this.draggedItem) return;
+
+                    if (this.sourceZone === 'bank') {
+                        this.formulaBank = this.formulaBank.filter(i => i.id !== this.draggedItem.id);
+                    } else {
+                        const zone = this.conceptZones.find(z => z.id === this.sourceZone);
+                        if (zone) zone.items = zone.items.filter(i => i.id !== this.draggedItem.id);
+                    }
+
+                    if (targetZone === 'bank') {
+                        this.formulaBank.push(this.draggedItem);
+                    } else {
+                        const zone = this.conceptZones.find(z => z.id === targetZone);
+                        if (zone) zone.items.push(this.draggedItem);
+                    }
+
+                    this.draggedItem = null;
+                    this.sourceZone = null;
+                    this.triggerMathJax();
+                },
+
+                getZoneColor(zone) {
+                    if (zone.items.length === 0) return 'border-gray-300 bg-slate-50';
+                    const isAllCorrect = zone.items.every(item => item.matchId === zone.id);
+                    return isAllCorrect ? 'bg-green-100 border-green-500 text-green-950' : 'bg-red-100 border-red-500 text-red-950';
+                },
+
+                switchTab(tabId) {
+                    this.currentTab = tabId;
+                    this.triggerMathJax();
+                    
+                    if (tabId === 'tab3') {
+                        this.$nextTick(() => {
+                            if (!this.myChart) {
+                                this.initChart();
+                            } else {
+                                this.myChart.resize(); 
+                                this.updateOscillationChart();
+                            }
+                        });
+                    }
+                },
+
+                triggerMathJax() {
+                    this.$nextTick(() => {
+                        if (typeof MathJax !== 'undefined' && MathJax.typesetPromise) {
+                            MathJax.typesetClear();
+                            MathJax.typesetPromise().catch((err) => console.log('MathJax Error: ', err));
+                        }
+                    });
+                },
+
+                selectOption(question, option) {
+                    question.selectedOption = option;
+                    this.triggerMathJax(); 
+                },
+
+                getOptionClass(question, option) {
+                    if (!question.selectedOption) return 'bg-slate-50 border-gray-200 hover:border-blue-400 hover:bg-blue-50';
+                    if (question.selectedOption.id === option.id) {
+                        return option.isCorrect ? 'bg-green-100 border-green-600 text-green-900 shadow-md font-medium' : 'bg-red-100 border-red-600 text-red-900 shadow-md font-medium';
+                    }
+                    return 'bg-slate-50 border-gray-200 opacity-50';
+                },
+
+                checkInputAnswer(question) {
+                    question.isAnswered = true;
+                    const processedAns = question.studentAnswer.trim().replace('.', ',');
+                    question.isCorrect = (processedAns === question.correctAnswer);
+                    this.triggerMathJax();
+                },
+
+                // Xây dựng mảng dữ liệu đồ thị tuân thủ nghiêm ngặt 100% bản chất vật lý thực tế
+                generateChartData() {
+                    const labels = [];
+                    const wtData = [];
+                    const wdData = [];
+                    const wTotalData = [];
+                    
+                    const m = this.mass;
+                    const w = this.omega;
+                    const ampMeter = this.amplitude / 100; // Đổi biên độ cm -> m để tính năng lượng chuẩn
+                    const W_total_mJ = 0.5 * m * w * w * ampMeter * ampMeter * 1000;
+
+                    // Khảo sát thời gian t chạy từ 0 đến 1.5 giây
+                    for (let t = 0; t <= 1.5; t += 0.015) {
+                        labels.push(t.toFixed(2));
+                        
+                        // Phương trình năng lượng chính tắc Vật lý 11
+                        const wt = W_total_mJ * Math.pow(Math.cos(w * t), 2);
+                        const wd = W_total_mJ * Math.pow(Math.sin(w * t), 2);
+
+                        wtData.push(wt.toFixed(3));
+                        wdData.push(wd.toFixed(3));
+                        wTotalData.push(W_total_mJ.toFixed(3));
+                    }
+                    return { labels, wtData, wdData, wTotalData, W_total_mJ };
+                },
+
+                initChart() {
+                    if (typeof Chart === 'undefined') return;
+                    const ctx = document.getElementById('oscillationCanvas').getContext('2d');
+                    const { labels, wtData, wdData, wTotalData, W_total_mJ } = this.generateChartData();
+
+                    this.myChart = Vue.markRaw(new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: labels,
+                            datasets: [
+                                {
+                                    label: 'Thế năng Wt (mJ)',
+                                    data: wtData,
+                                    borderColor: '#2563eb', // Đường Parabol lượn thế năng màu xanh lam
+                                    backgroundColor: 'transparent',
+                                    borderWidth: 2.5,
+                                    pointRadius: 0,
+                                    tension: 0.15
+                                },
+                                {
+                                    label: 'Động năng Wd (mJ)',
+                                    data: wdData,
+                                    borderColor: '#10b981', // Đường Parabol lượn động năng màu xanh lục
+                                    backgroundColor: 'transparent',
+                                    borderWidth: 2.5,
+                                    pointRadius: 0,
+                                    tension: 0.15
+                                },
+                                {
+                                    label: 'Cơ năng bảo toàn W (mJ)',
+                                    data: wTotalData,
+                                    borderColor: '#b91c1c', // Đường thẳng cơ năng nằm ngang màu đỏ bảo toàn hằng số
+                                    backgroundColor: 'transparent',
+                                    borderWidth: 2,
+                                    borderDash: [5, 5],
+                                    pointRadius: 0,
+                                    tension: 0
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                x: { 
+                                    title: { display: true, text: 'Thời gian t (giây)', font: { size: 14, weight: 'bold' } },
+                                    grid: { display: false }
+                                },
+                                y: { 
+                                    title: { display: true, text: 'Năng lượng biến thiên (mJ)', font: { size: 14, weight: 'bold' } },
+                                    min: 0,
+                                    max: W_total_mJ * 1.15 // Thiết lập chặn biên trên động, chống vỡ scale đồ thị khi kéo slider
+                                }
+                            },
+                            plugins: {
+                                legend: { labels: { font: { size: 12, weight: 'bold' } } }
+                            }
+                        }
+                    }));
+                },
+
+                scheduleChartUpdate() {
+                    if (this.isChartScheduled) return;
+                    this.isChartScheduled = true;
+                    
+                    // Lập lịch tối ưu trình duyệt để repaint mượt mà khi di chuyển slider
+                    requestAnimationFrame(() => {
+                        this.updateOscillationChart();
+                        this.isChartScheduled = false;
+                    });
+                },
+
+                updateOscillationChart() {
+                    if (!this.myChart) return;
+                    const { wtData, wdData, wTotalData, W_total_mJ } = this.generateChartData();
+                    
+                    this.myChart.data.datasets[0].data = wtData;
+                    this.myChart.data.datasets[1].data = wdData;
+                    this.myChart.data.datasets[2].data = wTotalData;
+                    
+                    // Cập nhật động biên giới hạn trục tung theo thời gian thực
+                    this.myChart.options.scales.y.max = W_total_mJ * 1.15;
+                    this.myChart.update('none'); // Khóa animation chuyển cảnh giúp mượt mà tuyệt đối khi kéo tay
+                }
+            }
+        });
+
+        app.mount('#app');
+    </script>
+</body>
+</html>
